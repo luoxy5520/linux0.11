@@ -100,6 +100,7 @@ void put_super(int dev)
 	free_super(sb);
 	return;
 }
+//非常重要
 
 static struct super_block * read_super(int dev)
 {
@@ -224,11 +225,16 @@ int sys_umount(char * dev_name)
 	return 0;
 }
 
+// mount /dev/fd1 /mnt 安装文件系统
 int sys_mount(char * dev_name, char * dir_name, int rw_flag)
 {
 	struct m_inode * dev_i, * dir_i;
 	struct super_block * sb;
 	int dev;
+
+
+	//通过namei函数找到设备文件的i节点，获取设备号
+	//设备文件，分区用的，不存数据:	if (!(sb=read_super(dev))) {
 
 	if (!(dev_i=namei(dev_name)))
 		return -ENOENT;
@@ -293,17 +299,23 @@ void mount_root(void)
 	//对于一个文件系统，前面的引导块和超级块是固定的，后面的inode和位图受格式化的影响，具体大小不确定
 	if (!(p=read_super(ROOT_DEV)))
 		panic("Unable to mount root");
+		//还是如果能找到现成的，已经映射好了，直接找现成的，如果没有找到，就找空闲的超级块，分配一个超级块，读取超级块到缓冲区，然后把缓冲区的内容放到超级块中
+	//root_info是1，不用0号的inode和超级块了，因为0号inode和超级块是保留的，表示是返回错误
 	if (!(mi=iget(ROOT_DEV,ROOT_INO)))
 		panic("Unable to read root i-node");
 	mi->i_count += 3 ;	/* NOTE! it is logically used 4 times, not 1 */
 	// p是根文件系统 isup和imount都指向同一个inode，安装根文件系统的安装方法
 	p->s_isup = p->s_imount = mi;//这个mi是根文件系统的inode
 	//安装普通的文件系统是sys_mount函数，安装根文件系统是mount_root函数
+	//	绝对路径，相对路径
 	current->pwd = mi;
 	current->root = mi;
+	//有多少的空闲的inode和数据块，进行统计
 	free=0;
 	i=p->s_nzones;
 	while (-- i >= 0)
+	//在缓冲区中进行计算而不是在硬盘中计算,在read_super那一步移过来的
+	//8k，i>>13
 		if (!set_bit(i&8191,p->s_zmap[i>>13]->b_data))
 			free++;
 	printk("%d/%d free blocks\n\r",free,p->s_nzones);

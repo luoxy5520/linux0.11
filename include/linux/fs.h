@@ -129,7 +129,7 @@ struct file {
 //设备号=给了一个逻辑块=给了超级块
 struct super_block {
 	unsigned short s_ninodes;
-	unsigned short s_nzones;
+	unsigned short s_nzones;//数据块的块数
 	unsigned short s_imap_blocks;
 	unsigned short s_zmap_blocks;
 	unsigned short s_firstdatazone;

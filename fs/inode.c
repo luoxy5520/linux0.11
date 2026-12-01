@@ -222,6 +222,7 @@ struct m_inode * get_empty_inode(void)
 		}
 	} while (inode->i_count);
 	memset(inode,0,sizeof(*inode));
+	//找到空闲的置1
 	inode->i_count = 1;
 	return inode;
 }
@@ -242,12 +243,14 @@ struct m_inode * get_pipe_inode(void)
 	return inode;
 }
 
+    //// 获取inode节点。返回为 i 节点指针（如果是 NULL 则失败）。 
 struct m_inode * iget(int dev,int nr)
 {
 	struct m_inode * inode, * empty;
 
 	if (!dev)
 		panic("iget with dev==0");
+		//找到空闲的
 	empty = get_empty_inode();
 	inode = inode_table;
 	while (inode < NR_INODE+inode_table) {
@@ -255,12 +258,20 @@ struct m_inode * iget(int dev,int nr)
 			inode++;
 			continue;
 		}
+		// 找到指定设备号和节点号的 i 节点，等待该节点解锁（如果已上锁的话）。 
 		wait_on_inode(inode);
+		//等待该节点解锁的阶段，节点表可能会发生变化，所以再次判断，如果发生了变化，则再次重新 
+    // 扫描整个 i 节点表。
 		if (inode->i_dev != dev || inode->i_num != nr) {
 			inode = inode_table;
 			continue;
 		}
+
+		//引用计数加1
 		inode->i_count++;
+		//被别人挂载了 
+		//如果该 i 节点是其它文件系统的安装点，则在超级块表中搜寻安装在此 i 节点的超级块。
+		//如果没有 找到，则显示出错信息，并释放函数开始获取的空闲节点，返回该 i 节点指针。 
 		if (inode->i_mount) {
 			int i;
 
@@ -274,6 +285,8 @@ struct m_inode * iget(int dev,int nr)
 				return inode;
 			}
 			iput(inode);
+			//然后重新 
+    // 扫描整个 i 节点表，取该被安装文件系统的根节点。
 			dev = super_block[i].s_dev;
 			nr = ROOT_INO;
 			inode = inode_table;
@@ -283,21 +296,31 @@ struct m_inode * iget(int dev,int nr)
 			iput(empty);
 		return inode;
 	}
+	
 	if (!empty)
 		return (NULL);
+		//empty是inode_table中空闲的inode
 	inode=empty;
 	inode->i_dev = dev;
-	inode->i_num = nr;
+	inode->i_num = nr;//nr是inode号
+	//拷贝d_inode到m_inode中
 	read_inode(inode);
 	return inode;
 }
 
 static void read_inode(struct m_inode * inode)
 {
+	//执行super_block[NR_SUPER]数组的get_super函数，
+	//找到inode所在的超级块，
+	//然后根据超级块的i节点位图和数据块位图，找到inode所在的块号，然后读取该块到缓冲区，再把缓冲区中的d_inode拷贝到m_inode中
 	struct super_block * sb;
+	//得先找到超级块之后，
+	//才能找到inode所在的块号，然后才能读取inode所在的块，
+	//最后才能把inode拷贝到m_inode中
 	struct buffer_head * bh;
 	int block;
 
+	//和lock buffer一样，inode也有锁，防止多个进程同时访问同一个inode
 	lock_inode(inode);
 	if (!(sb=get_super(inode->i_dev)))
 		panic("trying to read inode without dev");
@@ -305,6 +328,7 @@ static void read_inode(struct m_inode * inode)
 		(inode->i_num-1)/INODES_PER_BLOCK;
 	if (!(bh=bread(inode->i_dev,block)))
 		panic("unable to read i-node block");
+// inode变为d_inode缩小了	
 	*(struct d_inode *)inode =
 		((struct d_inode *)bh->b_data)
 			[(inode->i_num-1)%INODES_PER_BLOCK];
