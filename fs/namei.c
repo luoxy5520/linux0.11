@@ -130,6 +130,9 @@ static struct buffer_head * find_entry(struct m_inode ** dir,
 		return NULL;
 	i = 0;
 	de = (struct dir_entry *) bh->b_data;
+	//i_zone数组里面是逻辑序，但是在硬盘上存在的数据块号是随机的，
+	//所以要通过bmap函数找到对应的逻辑块号，然后读取该逻辑块号的数据块到缓冲区中
+	//如果当前的izone对应的数据块匹配不上，那就接着进行遍历
 	while (i < entries) {
 		if ((char *)de >= BLOCK_SIZE+bh->b_data) {
 			brelse(bh);
@@ -141,6 +144,7 @@ static struct buffer_head * find_entry(struct m_inode ** dir,
 			}
 			de = (struct dir_entry *) bh->b_data;
 		}
+		//字符串匹配函数
 		if (match(namelen,name,de)) {
 			*res_dir = de;
 			return bh;
@@ -308,10 +312,13 @@ struct m_inode * namei(const char * pathname)
 	struct buffer_head * bh;
 	struct dir_entry * de;
 
+	//找到叶子之前的目录的i节点
 	if (!(dir = dir_namei(pathname,&namelen,&basename)))
 		return NULL;
+	
 	if (!namelen)			/* special case: '/usr/' etc */
 		return dir;
+	//返回的顶层目录中寻找指定文件名的目录项的 i 节点
 	bh = find_entry(&dir,basename,namelen,&de);
 	if (!bh) {
 		iput(dir);

@@ -100,7 +100,8 @@ struct m_inode {
 	unsigned long i_mtime;
 	unsigned char i_gid;
 	unsigned char i_nlinks;
-	unsigned short i_zone[9];//文件随意存在数据块内，通过izone连接
+	unsigned short i_zone[9];//文件随意存在数据块内，通过izone连接，i_zone里面放的是数据块号，i_zone[0]是第一个数据块号，i_zone[1]是第二个数据块号，i_zone[2]是第三个数据块号，i_zone[3]是第四个数据块号，i_zone[4]是第五个数据块号，i_zone[5]是第六个数据块号，i_zone[6]是第七个数据块号，i_zone[7]是第八个数据块号，i_zone[8]是第九个数据块号
+	//设备文件的i_zone[0]是设备号
 /* these are in memory also */
 	struct task_struct * i_wait;
 	unsigned long i_atime;
@@ -164,8 +165,8 @@ struct d_super_block {
 };
 
 struct dir_entry {
-	unsigned short inode;
-	char name[NAME_LEN];
+	unsigned short inode;//inode number硬盘上的
+	char name[NAME_LEN];//inode对应的文件名
 };
 
 extern struct m_inode inode_table[NR_INODE];

@@ -226,6 +226,9 @@ int sys_umount(char * dev_name)
 }
 
 // mount /dev/fd1 /mnt 安装文件系统
+///// 安装文件系统调用函数。 
+    // 参数 dev_name 是设备文件名，dir_name 是安装到的目录名，rw_flag 被安装文件的读写标志。 
+    // 将被加载的地方必须是一个目录名，并且对应的 i 节点没有被其它程序占用。 
 int sys_mount(char * dev_name, char * dir_name, int rw_flag)
 {
 	struct m_inode * dev_i, * dir_i;
@@ -244,6 +247,8 @@ int sys_mount(char * dev_name, char * dir_name, int rw_flag)
 		return -EPERM;
 	}
 	iput(dev_i);
+	
+	
 	if (!(dir_i=namei(dir_name)))
 		return -ENOENT;
 	if (dir_i->i_count != 1 || dir_i->i_num == ROOT_INO) {
@@ -254,6 +259,9 @@ int sys_mount(char * dev_name, char * dir_name, int rw_flag)
 		iput(dir_i);
 		return -EPERM;
 	}
+
+
+	//根据设备号找到super block，如果没有找到，则读取超级块到缓冲区，然后把缓冲区的内容放到超级块中
 	if (!(sb=read_super(dev))) {
 		iput(dir_i);
 		return -EBUSY;
@@ -266,7 +274,7 @@ int sys_mount(char * dev_name, char * dir_name, int rw_flag)
 		iput(dir_i);
 		return -EPERM;
 	}
-	sb->s_imount=dir_i;
+	sb->s_imount=dir_i;//把超级块的安装点指向该目录的i节点
 	dir_i->i_mount=1;
 	dir_i->i_dirt=1;		/* NOTE! we don't iput(dir_i) */
 	return 0;			/* we do that in umount */
