@@ -242,6 +242,8 @@ static struct m_inode * get_dir(const char * pathname)
 		panic("No root inode");
 	if (!current->pwd || !current->pwd->i_count)
 		panic("No cwd inode");
+
+    // 如果用户指定的路径名的第 1 个字符是'/'，则说明路径名是绝对路径名。则从根 i 节点开始操作。 
 	if ((c=get_fs_byte(pathname))=='/') {
 		inode = current->root;
 		pathname++;
@@ -249,16 +251,19 @@ static struct m_inode * get_dir(const char * pathname)
 		inode = current->pwd;
 	else
 		return NULL;	/* empty name is bad */
+	//    缓冲区表示占用 将取得的 i 节点引用计数增 1。 
 	inode->i_count++;
+
 	while (1) {
 		thisname = pathname;
+		    // 若该 i 节点不是目录节点，或者没有可进入的访问许可，则释放该 i 节点，返回 NULL，退出。 
 		if (!S_ISDIR(inode->i_mode) || !permission(inode,MAY_EXEC)) {
 			iput(inode);
 			return NULL;
 		}
 		for(namelen=0;(c=get_fs_byte(pathname++))&&(c!='/');namelen++)
 			/* nothing */ ;
-		if (!c)
+		if (!c)//最后返回的是：如：/var/log/httpd，将只返回 log/目录的 i 节点。
 			return inode;
 		if (!(bh = find_entry(&inode,thisname,namelen,&de))) {
 			iput(inode);
@@ -304,6 +309,8 @@ static struct m_inode * dir_namei(const char * pathname,
  * Open, link etc use their own routines, but this is enough for things
  * like 'chmod' etc.
  */
+//找指定文件的递推过程
+//pathname对应的内容，有可能是mount_root中的root 或者是pwd，给定一个起点
 struct m_inode * namei(const char * pathname)
 {
 	const char * basename;
