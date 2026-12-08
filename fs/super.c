@@ -225,7 +225,7 @@ int sys_umount(char * dev_name)
 	return 0;
 }
 
-// mount /dev/fd1 /mnt 安装文件系统
+// mount /dev/fd1 /mnt 安装文件系统 图3-39
 ///// 安装文件系统调用函数。 
     // 参数 dev_name 是设备文件名，dir_name 是安装到的目录名，rw_flag 被安装文件的读写标志。 
     // 将被加载的地方必须是一个目录名，并且对应的 i 节点没有被其它程序占用。 
@@ -274,13 +274,17 @@ int sys_mount(char * dev_name, char * dir_name, int rw_flag)
 		iput(dir_i);
 		return -EPERM;
 	}
+	//把超级块的安装点指向该目录的i节点
 	sb->s_imount=dir_i;//把超级块的安装点指向该目录的i节点
 	dir_i->i_mount=1;
 	dir_i->i_dirt=1;		/* NOTE! we don't iput(dir_i) */
 	return 0;			/* we do that in umount */
 }
 
-// 安装根文件系统
+// 安装根文件系统,根设备的根inode自己挂自己
+//super_block[0]是根文件系统的超级块，super_block[0].s_isup和super_block[0].s_imount都指向根文件系统的inode
+//在super_block[0]中，挂载处于硬盘的超级块
+//要将处于硬盘中的inode读入内存中，放到inode_table[32]数组中，inode_table数组是内存中的inode表
 void mount_root(void)
 {
 	int i,free;
@@ -313,6 +317,7 @@ void mount_root(void)
 		panic("Unable to read root i-node");
 	mi->i_count += 3 ;	/* NOTE! it is logically used 4 times, not 1 */
 	// p是根文件系统 isup和imount都指向同一个inode，安装根文件系统的安装方法
+	// 重点。挂载根文件系统自己
 	p->s_isup = p->s_imount = mi;//这个mi是根文件系统的inode
 	//安装普通的文件系统是sys_mount函数，安装根文件系统是mount_root函数
 	//	绝对路径，相对路径
