@@ -134,26 +134,39 @@ int sys_chown(const char * filename,int uid,int gid)
 	iput(inode);
 	return 0;
 }
-
+//filp放的是file的指针，指向file_table数组中的一个元素
+//file_table是file的实体，是一个64大小的数组，里面的元素是file类型，
+//file类型里面有一个指针f_inode，指向inode_table数组中的一个元素m_inode类型
 int sys_open(const char * filename,int flag,int mode)
 {
 	struct m_inode * inode;
 	struct file * f;
 	int i,fd;
-
+// User Group Other 读写可执行，权限控制
 	mode &= 0777 & ~current->umask;
+	//在filp【20】里面找空闲项，不是复用，而是创建一个新的file文件
 	for(fd=0 ; fd<NR_OPEN ; fd++)
+	//返回的是文件句柄，就是filp数组的偏移，索引下标值
+	//返回的是文件描述符，文件描述符是一个索引，指向当前进程的文件表中的一个元素
+	//task_struct结构体中的filp数组是一个指针数组，指向file_table数组中的元素file类型
+	//filp[20]是一个指针，指向file_table数组中的一个元素,file_table是一个数组，里面的元素是file类型，
+	//file类型里面有一个指针f_inode，指向inode_table数组中的一个元素m_inode类型
 		if (!current->filp[fd])
 			break;
+	//如果没有找到空闲项，返回错误码
 	if (fd>=NR_OPEN)
 		return -EINVAL;
 	current->close_on_exec &= ~(1<<fd);
+	//找file_table数组中空闲的file类型元素，file_table是一个数组，里面的元素是file类型，
 	f=0+file_table;
 	for (i=0 ; i<NR_FILE ; i++,f++)
 		if (!f->f_count) break;
 	if (i>=NR_FILE)
 		return -EINVAL;
-	(current->filp[fd]=f)->f_count++;
+
+	//把filp数组的第fd个元素指向file_table数组的第i个元素
+	(current->filp[fd]=f)->f_count++;//实际上就是等于1
+
 	if ((i=open_namei(filename,flag,mode,&inode))<0) {
 		current->filp[fd]=NULL;
 		f->f_count=0;
@@ -178,17 +191,20 @@ int sys_open(const char * filename,int flag,int mode)
 		check_disk_change(inode->i_zone[0]);
 	f->f_mode = inode->i_mode;
 	f->f_flags = flag;
-	f->f_count = 1;
+	f->f_count = 1;//确定占用，因为之前的++可能被在找inode的过程中被占用，但是目前可以说确定占用了
+			//指向inode
 	f->f_inode = inode;
-	f->f_pos = 0;
+
+	f->f_pos = 0;//和lseek相关，文件指针，文件偏移量，文件位置指针，文件位置指针是一个指针，指向当前进程的文件表中的一个元素
 	return (fd);
 }
 
+//create也走open
 int sys_creat(const char * pathname, int mode)
 {
 	return sys_open(pathname, O_CREAT | O_TRUNC, mode);
 }
-
+//反过来和open
 int sys_close(unsigned int fd)
 {	
 	struct file * filp;
@@ -198,11 +214,13 @@ int sys_close(unsigned int fd)
 	current->close_on_exec &= ~(1<<fd);
 	if (!(filp = current->filp[fd]))
 		return -EINVAL;
+	// 关闭文件描述符，释放文件表项，释放inode
 	current->filp[fd] = NULL;
 	if (filp->f_count == 0)
 		panic("Close: file count is 0");
 	if (--filp->f_count)
 		return (0);
+		// 释放inode
 	iput(filp->f_inode);
 	return (0);
 }
