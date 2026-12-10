@@ -64,17 +64,20 @@ int file_write(struct m_inode * inode, struct file * filp, char * buf, int count
  * ok, append may not work when many processes are writing at the same time
  * but so what. That way leads to madness anyway.
  */
+//是不是在文件尾端续写
 	if (filp->f_flags & O_APPEND)
 		pos = inode->i_size;
 	else
 		pos = filp->f_pos;
 	while (i<count) {
+		//创建一个数据块
 		if (!(block = create_block(inode,pos/BLOCK_SIZE)))
 			break;
 		if (!(bh=bread(inode->i_dev,block)))
 			break;
 		c = pos % BLOCK_SIZE;
 		p = c + bh->b_data;
+		//写缓冲区，设置脏位
 		bh->b_dirt = 1;
 		c = BLOCK_SIZE-c;
 		if (c > count-i) c = count-i;
@@ -85,6 +88,7 @@ int file_write(struct m_inode * inode, struct file * filp, char * buf, int count
 		}
 		i += c;
 		while (c-->0)
+		//写具体的数据
 			*(p++) = get_fs_byte(buf++);
 		brelse(bh);
 	}
