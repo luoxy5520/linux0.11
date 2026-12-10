@@ -51,7 +51,7 @@ int sys_lseek(unsigned int fd,off_t offset, int origin)
 	}
 	return file->f_pos;
 }
-
+//count是用户传来的，从file - f pos传多少数据
 int sys_read(unsigned int fd,char * buf,int count)
 {
 	struct file * file;
@@ -67,8 +67,10 @@ int sys_read(unsigned int fd,char * buf,int count)
 		return (file->f_mode&1)?read_pipe(inode,buf,count):-EIO;
 	if (S_ISCHR(inode->i_mode))
 		return rw_char(READ,inode->i_zone[0],buf,count,&file->f_pos);
+		//是逻辑盘吗
 	if (S_ISBLK(inode->i_mode))
 		return block_read(inode->i_zone[0],&file->f_pos,buf,count);
+		//和之前的文件相比，这两个是有数据块的
 	if (S_ISDIR(inode->i_mode) || S_ISREG(inode->i_mode)) {
 		if (count+file->f_pos > inode->i_size)
 			count = inode->i_size - file->f_pos;

@@ -195,7 +195,8 @@ int sys_open(const char * filename,int flag,int mode)
 			//指向inode
 	f->f_inode = inode;
 
-	f->f_pos = 0;//和lseek相关，文件指针，文件偏移量，文件位置指针，文件位置指针是一个指针，指向当前进程的文件表中的一个元素
+	f->f_pos = 0;//从哪里开始读写，偏移，放在了file结构体里面
+	//和lseek相关，文件指针，文件偏移量，文件位置指针，文件位置指针是一个指针，指向当前进程的文件表中的一个元素
 	return (fd);
 }
 

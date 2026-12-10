@@ -85,6 +85,7 @@ static int _bmap(struct m_inode * inode,int block,int create)
 				inode->i_ctime=CURRENT_TIME;
 				inode->i_dirt=1;
 			}
+			// izone里面放的是物理的数据块号，返回的是数据块号
 		return inode->i_zone[block];
 	}
 	block -= 7;
@@ -138,6 +139,7 @@ static int _bmap(struct m_inode * inode,int block,int create)
 	return i;
 }
 
+//block是逻辑块号，返回物理块号，如果没有对应的物理块（数据块）号，则返回0
 int bmap(struct m_inode * inode,int block)
 {
 	return _bmap(inode,block,0);
